@@ -822,7 +822,7 @@ declare module 'claude-code' {
    */
   type AgentSpec = {
       /**
-       * The type's short name (letters, digits, `_`, `-`; up to 64); the type is
+       * The type's short name (ASCII letters, digits, `_`, `-`; up to 64); the type is
        * `<plugin>:<name>`, as a plugin's agent file `agents/<name>.md` names one
        * (`$.agent.register` says when it is the name alone).
        */
@@ -2629,8 +2629,8 @@ declare module 'claude-code' {
    */
   export type CommandSpec = {
       /**
-       * The command's name without the slash (letters, digits, `_`, `-`; up to
-       * 64); the person runs it as `/<name>`.
+       * The command's name without the slash (ASCII letters, digits, `_`, `-`; up
+       * to 64); the person runs it as `/<name>`.
        */
       name: string;
       /**
@@ -3226,6 +3226,7 @@ declare module 'claude-code' {
            * removes the line when `text` is undefined.
            *
            * The line is above the dialog in fullscreen and under it elsewhere.
+           * A call has one line, and the last mod to set it wins.
            * Core removes the line when the call resolves. A call that is not open
            * is refused, as is another plugin's `$.tool.call` run.
            *
@@ -8469,6 +8470,7 @@ declare module 'claude-code' {
        * Drawn that tall whatever it holds, its site's window at most; a longer
        * text scrolls within. Enter submits; a newline is typed as in the prompt
        * box. Up and Down walk its rows, then go to the element before or after.
+       * In a pane with no other element they scroll a Box above or below it.
        */
       rows?: number;
       /**
@@ -12810,6 +12812,10 @@ declare module 'claude-code' {
       tool_input: unknown;
       tool_use_id: string;
       mcp_server?: McpServerProvenance;
+      /**
+       * Only for command and HTTP hooks that set bindResolvedPaths: the names that the call's path (for Grep and Glob, where the search starts) resolved through before this hook ran, as far as its symbolic links could be followed. Check each entry as written, without resolving it again. The list doesn't cover a path that updatedInput substitutes later, or what a language server already has open or reads itself.
+       */
+      resolved_paths?: string[];
   };
 
   /**
@@ -12934,7 +12940,8 @@ declare module 'claude-code' {
       stdout: string;
       /**
        * What the child wrote to standard error, as text: its first 4194304
-       * bytes (4 MiB), the rest read and dropped (`isStderrTruncated`).
+       * bytes (4 MiB), the rest read and dropped (`isStderrTruncated`). On a Mac,
+       * Claude Code can add a line on a certificate check that its sandbox blocked.
        */
       stderr: string;
       /**
@@ -12967,6 +12974,9 @@ declare module 'claude-code' {
        *
        * Nothing of the stream is dropped: once 1048576 characters wait unread,
        * the child blocks on its next write until the loop pulls.
+       *
+       * On a Mac, a `stderr` chunk can be Claude Code's own line on a certificate
+       * check that its sandbox blocked.
        */
       text: string;
   };
@@ -15470,6 +15480,8 @@ declare module 'claude-code' {
            * For a call that errored, was refused or an abort cut, it is the text
            * the model read (an `isInterrupted` call: the abort's own). An expanded
            * group's rows draw it inline; a standalone row's is its own `ToolResult`.
+           *
+           * A Read's `file.base64` can be empty, for example after a resume.
            */
           output?: unknown;
           /**
@@ -17374,9 +17386,9 @@ declare module 'claude-code' {
    */
   export type SessionCost = {
       /**
-       * US dollars, summed over every priced API response this session, a mod's
-       * `$.model` calls among them, and auto mode's classifier calls where the
-       * account is billed for them; the engine's other side queries stay out.
+       * US dollars, summed over this session's priced API responses, a mod's
+       * `$.model` calls among them. Only some of the engine's side queries count,
+       * such as auto mode's classifier calls where the account is billed for them.
        */
       usd: number;
       /**
@@ -21004,6 +21016,8 @@ declare module 'claude-code' {
        * Refuses the call: the model receives the text as an error result.
        * Absent when the call was answered.
        *
+       * Keep text from files, pages and command output out of it.
+       *
        * Returned after the tool answered without error it withholds that
        * result and undoes nothing: in its place the model reads `<tool> ran,
        * and a plugin withheld its result: <text>`.
@@ -21813,6 +21827,9 @@ declare module 'claude-code' {
        * stores none; `text` is what the model read either way. Where a
        * `session.append` hook rewrote the result, it is the record less its text,
        * and it is a `tool.run` answer's `content` where that was recorded.
+       *
+       * A Read's `file.base64` can be empty, for example after a resume. Use
+       * `$.session.messages({ as: "api" })` for an image or PDF still in context.
        */
       result?: unknown;
       /**
@@ -21840,7 +21857,7 @@ declare module 'claude-code' {
    */
   export type ToolSpec = {
       /**
-       * The tool's short name (letters, digits, `_`, `-`; up to 64); the model
+       * The tool's short name (ASCII letters, digits, `_`, `-`; up to 64); the model
        * calls it as `mcp__<plugin>__<name>`, or by the name alone where the
        * engine leaves that name to plugins. The call resolves with the one it got.
        */
@@ -21909,6 +21926,9 @@ declare module 'claude-code' {
        * and a subagent's transcript stores none; `text` holds either way. Where a
        * `session.append` hook rewrote the result, it is the record less its text,
        * and it is a `tool.run` answer's `content` where that was recorded.
+       *
+       * A Read's `file.base64` can be empty, for example after a resume. Use
+       * `$.session.messages({ as: "api" })` for an image or PDF still in context.
        */
       result?: unknown;
       /**
